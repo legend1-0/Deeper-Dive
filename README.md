@@ -39,3 +39,7 @@ python3 -m http.server 8000
 Because the skin model is NC-SA, this project is **non-commercial**.
 
 Built with the help of AI coding tools (Claude Code), as the hackathon rules allow.
+
+## Evaluation: before/after quiz
+
+Each world has the same 5-question quiz before and after exploring (in `js/quiz.js`). The questions target common wrong ideas (salt "melts", sweat "is cold", negative time). It also asks "how well could you explain this?" (1–5) and records the minutes spent exploring. Nothing is sent to a server. At the end, each tester taps **Send my result** to share a short text (for example over WhatsApp), and **Next person** clears the phone so it can be passed on. The `Code` line (e.g. `00101-11111`) records each question right (1) or wrong (0), before and after.

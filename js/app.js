@@ -8,6 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { skin } from './worlds/skin.js';
 import { kick } from './worlds/maths.js';
 import { salt } from './worlds/salt.js';
+import { QUIZ } from './quiz.js';
 
 {
   const WORLDS = [skin, kick, salt];
@@ -151,7 +152,9 @@ import { salt } from './worlds/salt.js';
   $('play').addEventListener('click', () => { setPlaying(!playing); firstTouch(); });
 
   // ---------- intro card ----------
-  $('start').addEventListener('click', () => { $('intro').hidden = true; $('hint').hidden = false; if (world.timeline) setPlaying(true); });
+  const explore = () => { $('intro').hidden = true; $('hint').hidden = false; if (world.timeline) setPlaying(true); };
+  $('start').addEventListener('click', () => qs.pre || !quiz ? explore() : startQuiz('pre'));
+  $('skipq').addEventListener('click', explore);
 
   // ---------- explode ----------
   let explode = 0, explodeTarget = 0;
@@ -240,7 +243,10 @@ import { salt } from './worlds/salt.js';
   $('opts').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !selected) return;
     answers[selected.id] = +b.dataset.k; save(); stage = 'done'; renderCard(); updateScore();
+    // after a few lessons, invite the learner to measure what changed
+    $('nudge').hidden = !(quiz && qs.pre && !qs.post && Object.keys(answers).length >= 3);
   });
+  $('nudge').addEventListener('click', () => startQuiz('post'));
   $('again').addEventListener('click', () => { delete answers[selected.id]; save(); stage = 'check'; renderCard(); updateScore(); });
   $('close').addEventListener('click', () => select(null));
   $('isolate').addEventListener('click', () => { isolated = selected; renderCard(); });
@@ -258,6 +264,8 @@ import { salt } from './worlds/salt.js';
   const openMap = () => {
     const tried = parts.filter(p => answers[p.id] !== undefined).length;
     $('msum').textContent = tried ? `You have checked ${tried} of ${parts.length} parts. Tap a part to learn it again.` : 'Tap any part, learn it, then answer its question to fill in your map.';
+    $('mquiz').hidden = !quiz;
+    $('mquiz').textContent = !qs.pre ? 'Take the 1-minute quiz' : !qs.post ? 'Finished exploring? Take the after quiz' : 'See your before and after result';
     $('mlist').innerHTML = parts.map(p => {
       const a = answers[p.id], st = a === undefined ? 'skip' : a === p.check.answer ? 'ok' : 'no';
       const note = { ok: 'Understood', no: `You answered: "${esc(p.check.options[a])}"`, skip: 'Not learned yet' }[st];
@@ -271,6 +279,86 @@ import { salt } from './worlds/salt.js';
   $('mclose').addEventListener('click', () => $('map').hidden = true);
   $('map').addEventListener('click', e => { if (e.target === $('map')) $('map').hidden = true; });
   addEventListener('keydown', e => { if (e.key === 'Escape') { $('map').hidden = true; select(null); } });
+
+  // ---------- before/after quiz: measures what one visit teaches ----------
+  // Same questions before and after exploring. Nothing is sent anywhere: the learner shares
+  // their own result (WhatsApp, copy) with whoever is running the test.
+  const quiz = QUIZ[world.id], qstore = 'deeper:quiz:' + world.id;
+  let qs = {}; try { qs = JSON.parse(localStorage.getItem(qstore)) || {}; } catch {}
+  const qsave = () => { try { localStorage.setItem(qstore, JSON.stringify(qs)); } catch {} };
+  const qscore = r => r.a.filter((x, k) => x === quiz[k].answer).length;
+  let qrun = null;                           // { phase: 'pre' | 'post', i, a: [] }
+  if (quiz && !qs.pre) { $('start').textContent = 'Take the 1-minute quiz first'; $('skipq').hidden = false; }
+
+  function startQuiz(phase) {
+    if (phase === 'post' && qs.post) return showResult();
+    qrun = { phase, i: 0, a: [] };
+    select(null); $('map').hidden = true; $('intro').hidden = true; $('quiz').hidden = false;
+    $('qkick').textContent = phase === 'pre' ? 'Before you explore' : 'After exploring';
+    $('qtitle').textContent = world.title;
+    renderQuiz();
+  }
+  function renderQuiz() {
+    const { i } = qrun, n = quiz.length;
+    if (i < n) {
+      const q = quiz[i];
+      $('qbody').innerHTML = `<p class="qstep">Question ${i + 1} of ${n}</p><div class="qbar"><i style="width:${i / (n + 1) * 100}%"></i></div>
+        <p class="q">${esc(q.q)}</p><div class="qopts">${q.options.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join('')}
+        <button data-k="-1" class="idk">I don't know</button></div>`;
+    } else {
+      $('qbody').innerHTML = `<p class="qstep">Last one</p><div class="qbar"><i style="width:${n / (n + 1) * 100}%"></i></div>
+        <p class="q">How well could you explain this topic to a friend right now?</p>
+        <div class="conf">${[1, 2, 3, 4, 5].map(k => `<button data-c="${k}">${k}</button>`).join('')}</div>
+        <p class="conflab"><span>Not at all</span><span>Very well</span></p>`;
+    }
+  }
+  $('qbody').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !qrun) return;
+    if (b.dataset.k !== undefined) { qrun.a.push(+b.dataset.k); qrun.i++; return renderQuiz(); }
+    if (b.dataset.c) {
+      qs[qrun.phase] = { a: qrun.a, c: +b.dataset.c, t: Date.now() }; qsave();
+      if (qrun.phase === 'post') return showResult();
+      $('qbody').innerHTML = `<p class="q">Thanks! Now explore.</p>
+        <p class="msub">Tap the parts to learn them. When you are done, tap your score (top right) and take the same quiz again to see what changed.</p>
+        <button id="qgo" class="primary">Start exploring</button>`;
+      $('start').textContent = 'Start exploring'; $('skipq').hidden = true;
+    }
+    if (b.id === 'qgo') { $('quiz').hidden = true; qrun = null; explore(); }
+    if (b.id === 'qshare') shareResult();
+    if (b.id === 'qcopy') { navigator.clipboard?.writeText(resultText()); b.textContent = 'Copied ✓'; }
+    if (b.id === 'qreset' && confirm('Clear this phone\'s answers for the next person?')) {
+      try { localStorage.removeItem(qstore); localStorage.removeItem(store); } catch {}
+      location.reload();
+    }
+  });
+  function resultText() {
+    const { pre, post } = qs, bits = r => r.a.map((x, k) => +(x === quiz[k].answer)).join('');
+    const mins = Math.max(1, Math.round((post.t - pre.t) / 60000));
+    const right = parts.filter(p => answers[p.id] === p.check.answer).length;
+    return `Deeper test result\n${world.subject}: ${world.topic}\nBefore: ${qscore(pre)}/${quiz.length}\nAfter: ${qscore(post)}/${quiz.length}\n` +
+      `Confidence: ${pre.c}/5 → ${post.c}/5\nTime exploring: ${mins} min\nLessons understood: ${right}/${parts.length}\nCode: ${bits(pre)}-${bits(post)}`;
+  }
+  function shareResult() {
+    const text = resultText();
+    if (navigator.share) navigator.share({ text }).catch(() => {});
+    else open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  }
+  function showResult() {
+    const { pre, post } = qs, n = quiz.length, b = qscore(pre), a = qscore(post);
+    select(null); $('map').hidden = true; $('quiz').hidden = false;
+    $('qkick').textContent = 'Your result'; $('qtitle').textContent = world.title;
+    const mark = x => x ? '<b class="ok">✓</b>' : '<b class="no">✗</b>';
+    $('qbody').innerHTML = `<div class="ba"><div><small>Before</small><strong>${b}/${n}</strong></div><span>→</span><div><small>After</small><strong>${a}/${n}</strong></div></div>
+      <p class="msub">How well you could explain it: ${pre.c}/5 before, ${post.c}/5 after.</p>
+      <ol class="qlist">${quiz.map((q, k) => `<li><span>${mark(pre.a[k] === q.answer)}${mark(post.a[k] === q.answer)}</span><p>${esc(q.q)}<small>Answer: ${esc(q.options[q.answer])}</small></p></li>`).join('')}</ol>
+      <p class="msub">Helping test Deeper? Send this result to the person who asked you.</p>
+      <div class="acts"><button id="qshare" class="primary">Send my result</button><button id="qcopy">Copy</button></div>
+      <button id="qreset" class="link">Next person: clear this phone's answers</button>`;
+  }
+  $('mquiz').addEventListener('click', () => startQuiz(qs.pre ? 'post' : 'pre'));
+  const qhide = () => { $('quiz').hidden = true; qrun = null; };
+  $('qclose').addEventListener('click', qhide);
+  $('quiz').addEventListener('click', e => { if (e.target === $('quiz')) qhide(); });
 
   // ---------- frame loop ----------
   const v = new THREE.Vector3(), focus = new THREE.Vector3(), tmp = new THREE.Vector3();

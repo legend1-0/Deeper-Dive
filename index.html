@@ -33,6 +33,7 @@
   <h2 id="ititle"></h2>
   <p id="itext"></p>
   <button id="start">Start exploring</button>
+  <button id="skipq" class="link" hidden>Skip the quiz, just explore</button>
 </section>
 <p id="hint" hidden>Drag to turn · Pinch to zoom · Tap any part</p>
 
@@ -56,6 +57,7 @@
   <div id="result" hidden>
     <p id="verdict" class="verdict"></p>
     <button id="again" class="primary" hidden>Try the question again</button>
+    <button id="nudge" class="primary" hidden>Ready? Take the after quiz →</button>
   </div>
   <div id="learn">
     <p class="kicker">Learn</p>
@@ -79,8 +81,18 @@
     <p class="kicker">Your understanding map</p>
     <h2>What you have understood</h2>
     <p class="msub" id="msum"></p>
+    <button id="mquiz" class="primary"></button>
     <ol id="mlist"></ol>
     <p class="credit"><a id="credit" target="_blank" rel="noopener"></a></p>
+  </div>
+</section>
+
+<section id="quiz" hidden>
+  <div class="mapin" role="dialog" aria-label="Quiz">
+    <button id="qclose" aria-label="Close">×</button>
+    <p class="kicker" id="qkick"></p>
+    <h2 id="qtitle"></h2>
+    <div id="qbody"></div>
   </div>
 </section>
 
