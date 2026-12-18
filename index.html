@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Deeper: take it apart to understand it</title>
+<meta name="claude:search" content="An interactive 3D learning app for phones. Turn a 3D object with your finger, pull it apart with a slider and tap any part to learn it in plain words, then answer a quick question. Topics include the layers of human skin, and the maths of a kicked football: its curve as a quadratic equation, the quadratic formula for where it lands, and calculus for its speed and highest point. Like an interactive anatomy atlas or a visual calculus explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+
+<header id="top">
+  <div class="bar">
+    <div>
+      <a class="brand" href="#">Deeper</a>
+      <p class="sub"><span id="sub"></span> <button id="info" class="link" hidden>· Credits</button></p>
+    </div>
+    <button id="score" aria-label="Open your understanding map">0 / 0 understood</button>
+  </div>
+  <nav id="topics" aria-label="Topics"></nav>
+</header>
+
+<p id="loading">Loading… <span id="pct"></span></p>
+
+<section id="intro">
+  <p class="kicker">The big idea</p>
+  <h2 id="ititle"></h2>
+  <p id="itext"></p>
+  <button id="start">Start exploring</button>
+</section>
+<p id="hint" hidden>Drag to turn · Pinch to zoom · Tap any part</p>
+
+<section id="dock">
+  <div id="readout" hidden></div>
+  <div class="row">
+    <label for="explode" id="dlabel">Pull apart</label>
+    <output id="epct">0%</output>
+  </div>
+  <div class="slide">
+    <button id="play" hidden>Play ▶</button>
+    <input id="explode" type="range" min="0" max="100" value="0">
+  </div>
+  <div id="chips" class="chips"></div>
+</section>
+
+<section id="sheet" hidden aria-live="polite">
+  <button id="close" aria-label="Close">×</button>
+  <p class="sci" id="sci"></p>
+  <h2 id="pname"></h2>
+  <div id="result" hidden>
+    <p id="verdict" class="verdict"></p>
+    <button id="again" class="primary" hidden>Try the question again</button>
+  </div>
+  <div id="learn">
+    <p class="kicker">Learn</p>
+    <div id="teach"></div>
+    <button id="tocheck" class="primary">I understand. Check me →</button>
+  </div>
+  <div id="check" hidden>
+    <p class="kicker">Quick check</p>
+    <p class="q" id="q"></p>
+    <div id="opts"></div>
+  </div>
+  <div class="acts">
+    <button id="isolate">Show only this</button>
+    <button id="all" hidden>Show everything</button>
+  </div>
+</section>
+
+<section id="map" hidden>
+  <div class="mapin" role="dialog" aria-label="Your understanding map">
+    <button id="mclose" aria-label="Close">×</button>
+    <p class="kicker">Your understanding map</p>
+    <h2>What you have understood</h2>
+    <p class="msub" id="msum"></p>
+    <ol id="mlist"></ol>
+    <p class="credit"><a id="credit" target="_blank" rel="noopener"></a></p>
+  </div>
+</section>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
